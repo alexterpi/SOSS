@@ -30,7 +30,7 @@ function get_PrecomputedEnergy(
     structure,
     Ns::Int,
     charges::Array{Float64, 1},
-    atomicNumbers::Array{Float64, 1},
+    atomicNumbers::Array{Int, 1},
     optSites::Array{Int, 1},
     NoptSites::Int,
     Ions::Array{Int, 1},

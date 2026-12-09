@@ -4,7 +4,7 @@
 using Pkg
 
 println("---------------------------------------------------------")
-println("⚙️  Starting SOSS Automatic Installation...")
+println(" Starting SOSS Installation")
 println("---------------------------------------------------------")
 
 try
@@ -16,7 +16,7 @@ try
     Pkg.instantiate()
     
     # 3. Precompile modules
-    println("⚡ Precompiling modules...")
+    println("Precompiling modules...")
     Pkg.precompile()
 
     println("\nSUCCESS: SOSS has been installed correctly.")

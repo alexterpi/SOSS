@@ -6,7 +6,7 @@ using Pkg
 using Printf
 
 println("---------------------------------------------------------")
-println("Starting SOSS Full Installation Test")
+println("Starting SOSS Installation Test")
 println("---------------------------------------------------------")
 
 # --- PART 1: Validate Julia Packages (Project.toml) ---

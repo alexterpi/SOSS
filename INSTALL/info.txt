@@ -8,14 +8,15 @@ Note: The Python and Julia executables must be in the user path. If they are ins
 
 Installation:
 
-   1. Execute the installation script: source install_soss.sh
+   1. Execute the installation script: julia --project=. install_soss.jl
+   2. Execute the validation script: julia --project=. test_installation.jl
 
-The script will perform the following steps.
+The scripts will perform the following steps.
 
-   1. Create a Conda (Python) environment: julia-env
-   2. Install the necessary Python packages: numpy, ase, pymatgen
-   3. Install the necessary Julia packages: check Project.toml to see the list
-   4. Setup the Pyhton environment used by Julia
-   5. Test the installation
+   1. Create a Julia project environment in the current directory (./INSTALL).
+   2. Install the Julia packages listed in Project.toml in the project environment.
+   3. Install the Python packages listed in CondaPkg.toml in the project environment.
+   4. Pre-compile the installed packages.
+   5. Test installation
 
 After the installation, do not remove or modify this directory.

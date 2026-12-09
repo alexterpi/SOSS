@@ -30,11 +30,13 @@ function get_PrecomputedEnergy(
     structure,
     Ns::Int,
     charges::Array{Float64, 1},
+    atomicNumbers::Array{Float64, 1},
     optSites::Array{Int, 1},
     NoptSites::Int,
     Ions::Array{Int, 1},
     TIons::Array{Int, 1},
     QIons::Array{Float64, 1},
+    ZIons::Array{Int, 1},
     LR_type::Int,
     LR_params::Array{Float64, 1},
     SR_type::Int,
@@ -43,25 +45,29 @@ function get_PrecomputedEnergy(
 
     if LR_type == 1
         E_AA, E_IA, E_II = LR_TruncatedCoulomb(structure,
-                                                         charges,
-                                                         optSites,
-                                                         NoptSites,
-                                                         Ions,
-                                                         TIons,
-                                                         QIons,
-                                                         LR_params[1],
-                                                         SR_type,
-                                                         SR_params)
+                                               charges,
+                                               atomicNumbers,
+                                               optSites,
+                                               NoptSites,
+                                               Ions,
+                                               TIons,
+                                               QIons,
+                                               ZIons,
+                                               LR_params[1],
+                                               SR_type,
+                                               SR_params)
     elseif LR_type == 2
         E_AA, E_IA, E_II = LR_EwaldSum(structure,
-                                                       Ns,
-                                                       charges,
-                                                       optSites,
-                                                       NoptSites,
-                                                       TIons,
-                                                       QIons,
-                                                       SR_type,
-                                                       SR_params)
+                                       Ns,
+                                       charges,
+                                       atomicNumbers,
+                                       optSites,
+                                       NoptSites,
+                                       TIons,
+                                       QIons,
+                                       ZIons,
+                                       SR_type,
+                                       SR_params)
     else
         println("ERROR: INCORRECT LONG RANGE INTERACTION. CHECK THE SETTINGS FILE.")
         E_AA, E_IA, E_II = 0, 0, 0 
@@ -76,11 +82,13 @@ end
 function LR_TruncatedCoulomb(
     structure,
     charges::Array{Float64, 1},
+    atomicNumbers::Array{Int, 1},
     optSites::Array{Int, 1},
     NoptSites::Int,
     Ions::Array{Int, 1},
     TIons::Array{Int, 1},
     QIons::Array{Float64, 1},
+    ZIons::Array{Int, 1},
     r_cutoff::Float64,
     SR_type::Int,
     SR_params::Array{Float64, 1}
@@ -114,8 +122,10 @@ function LR_TruncatedCoulomb(
             for (col, neighborSite) in enumerate(neighbors_of[site])
                 if neighborSite ∉ optSites
                     distance = distSite2Col[site][col]
-                    QA = charges[site]
-                    QB = charges[neighborSite]
+                    QA = charges[site] # charge anchored A
+                    QB = charges[neighborSite] # charge anchored B
+                    ZA = atomicNumbers[site] # atomic number anchored A
+                    ZB = atomicNumbers[neighborSite] # atomic number anchored B
                     # Coulomb (long-range) term
                     E_AA += C * QA * QB / distance
                     # short-range term (optional)
@@ -135,13 +145,17 @@ function LR_TruncatedCoulomb(
         for (col, neighborSite) in enumerate(neighbors_of[site]) # for all neighbors
             if neighborSite ∉ optSites # only accept if the neighbor contains an anchored ion
                 distance = distSite2Col[site][col] # site-neighbor distance
-                Q_B = charges[neighborSite] # neighbor charge
+                Q_B = charges[neighborSite] # charge anchored (neighbor charge)
+                Z_B = atomicNumbers[neighborSite] # atomic number anchored (neighbor atomic number)
                 for j in Ions # for every possible type of interchangeable ion
                     # Coulomb (long-range) term
-                    E_IA[i, j] += C * QIons[j] * Q_B / distance
+                    Q_A = QIons[j] # charge interchangeable
+                    Z_A = ZIons[j] # atomic number interchangeable
+                    T_A = TIons[j] # type interchangeable
+                    E_IA[i, j] += C * Q_A * Q_B / distance
                     # short-range term (optional)
                     if SR_type == 1 # overlap function
-                        E_IA[i, j] += SR_Overlap(distance, TIons[j], 1, SR_params[1])
+                        E_IA[i, j] += SR_Overlap(distance, T_A, 1, SR_params[1])
                     end
                 end
             end
@@ -165,13 +179,20 @@ function LR_TruncatedCoulomb(
         dist_A_To_col = distSite2Col[A]
         for B in optSites
             for colB in whereDic[A, B]
+                distance = dist_A_To_col[colB] # distance interchangeable pair ij
                 for i in eachindex(Ions)
+                    qi = QIons[i] # charge interchangeable i
+                    zi = ZIons[i] # atomic number interchangeable i
+                    ti = TIons[i] # type interchangeable i
                     for j in eachindex(Ions)
+                        qj = QIons[j] # charge interchangeable j
+                        zj = ZIons[j] # atomic number interchangeable j
+                        tj = TIons[j] # type interchangeable j
                         # Coulomb (long-range) term
-                        e = C * QIons[i] * QIons[j] / dist_A_To_col[colB]
+                        e = C * qi * qj / distance
                         # short-range term (optional)
                         if SR_type == 1 # overlap function
-                            e += SR_Overlap(dist_A_To_col[colB], TIons[i], TIons[j], SR_params[1])
+                            e += SR_Overlap(distance, ti, tj, SR_params[1])
                         end
                         pairInteracDic[A, B, colB, Ions[i], Ions[j]] = e
                     end
@@ -204,10 +225,12 @@ function LR_EwaldSum(
     structure,
     Ns::Int,
     charges::Array{Float64, 1},
+    atomicNumbers::Array{Int, 1},
     optSites::Array{Int, 1},
     NoptSites::Int,
     TIons::Array{Int, 1},
     QIons::Array{Float64, 1},
+    ZIons::Array{Int, 1},
     SR_type::Int,
     SR_params::Array{Float64, 1}
     )
@@ -238,10 +261,12 @@ function LR_EwaldSum(
 
     E_AA = 0.0
     for i in 1:Ns
-        qi = anchored_charges[i]
+        qi = anchored_charges[i] # charge anchored i
+        zi = atomicNumbers[i] # atomic number anchored i
         if qi == 0.0 continue end # ignore interchangeable
         for j in 1:Ns
-            qj = anchored_charges[j]
+            qj = anchored_charges[j] # charge anchored j
+            zj = atomicNumbers[j] # atomic number anchored j
             if qj == 0.0 continue end # ignore interchangeable
             # Ewald (long-range) term
             E_AA += qi * qj * V[i, j]
@@ -260,11 +285,13 @@ function LR_EwaldSum(
     for i_idx in 1:NoptSites # optimization sites
         i_glob = optSites[i_idx] 
         for m in 1:NIons # interchangeable ion types
-            qm = QIons[m]
-            tm = TIons[m] 
+            qm = QIons[m] # charge interchangeable
+            zm = ZIons[m] # atomic number interchangeable
+            tm = TIons[m] # type interchangeable
             inter_with_anch = 0.0
             for j_glob in 1:Ns # all sites
-                q_anch = anchored_charges[j_glob]
+                q_anch = anchored_charges[j_glob] # charge anchored
+                z_anch = atomicNumbers[j_glob] # atomic number anchored
                 if q_anch == 0.0 continue end # skip optimization sites (only anchored ions)
                 # Ewald (long-range) term
                 inter_with_anch += qm * q_anch * V[i_glob, j_glob]
@@ -278,7 +305,7 @@ function LR_EwaldSum(
         end
     end
     println("INTERCHANGEABLE-ANCHORED ION PAIRS INTERACTION ENERGY DEFINED")
-      
+    
     E_II = zeros(Float64, NoptSites, NoptSites, NIons, NIons)
     for i in 1:NoptSites # optimization sites
         i_glob = optSites[i]
@@ -286,11 +313,13 @@ function LR_EwaldSum(
             if i ≠ j # no self interaction 
                 j_glob = optSites[j]
                 for m1 in 1:NIons # interchangeable ion types
-                    q1 = QIons[m1]
-                    t1 = TIons[m1]
+                    q1 = QIons[m1] # charge interchangeable 1
+                    z1 = ZIons[m1] # atomic number interchangeable 1
+                    t1 = TIons[m1] # type interchangeable 1
                     for m2 in 1:NIons # interchangeable ion types
-                        q2 = QIons[m2]
-                        t2 = TIons[m2]
+                        q2 = QIons[m2] # atomic number interchangeable 2
+                        z2 = ZIons[m2] # charge interchangeable 2
+                        t2 = TIons[m2] # type interchangeable 2
                         # Ewald (long-range) term
                         E_II[i, j, m1, m2] = q1 * q2 * V[i_glob, j_glob]
                         # short-range term (optional)
